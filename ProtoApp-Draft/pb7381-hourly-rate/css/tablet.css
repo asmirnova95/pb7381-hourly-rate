@@ -1,0 +1,633 @@
+/* ============================================================
+   PB-7381 · Планшет 1024×768 — карточка услуги «Бильярд»,
+   вкладка «Повременная тарификация».
+
+   Файл самодостаточный: сверху ссылки на iikoDS, ниже раскладка
+   планшета. Веб-версия живёт отдельно (css/web.css), пересечений нет —
+   все классы здесь с префиксом tb-.
+
+   ЧТО ЗДЕСЬ ЛИТЕРАЛАМИ (только размеры каркаса, замеры по макету
+   планшета): кадр 1024×768, шапка 64, вкладки 32 (высота компонента),
+   строка над сеткой 48,
+   колонка времени 56, строка сетки 44, полоса выделения 72, подвал 64,
+   ширина панели настроек 380 (как карточка «Настройки» в вебе). Всё
+   остальное — токены ДС (var(--ds-…)) и классы ds-*.
+   ============================================================ */
+
+@import url("../../../Design-System/components-web/font.css");
+@import url("../../../Design-System/components-web/tokens.css");
+@import url("../../../Design-System/components-web/styles.css");
+@import url("../../../Design-System/components-web/components/index.css");
+@import url("../../../Design-System/components-web/fixes.css");
+
+/* Иконки — контурные (правило проекта): гугл-класс .material-icons грузит
+   залитый набор, поэтому начертание перебиваем на Outlined. Кегль 20 —
+   как у иконок кнопок M/S в ДС (ds-size-5x). line-height 1 — иначе
+   лигатура распирает слот и кнопка растёт. */
+.material-icons {
+  font-family: 'Material Icons Outlined';
+  font-size: var(--ds-size-5x);
+  line-height: 1;
+}
+
+/* ── Страница: кадр по центру, прокрутки у страницы нет ────── */
+html, body { height: 100%; }
+body.pb-page {
+  margin: 0;
+  background: var(--ds-color-brand-neutral-super-light);
+  color: var(--ds-color-text-primary);
+  font-family: var(--ds-typography-font-family-family), Arial, sans-serif;
+}
+body.pb-page--tablet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* ── Кадр планшета 1024×768 ─────────────────────────────────── */
+.tb-frame {
+  position: relative;              /* панель настроек и затемнение живут внутри кадра */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 1024px;
+  height: 768px;
+  /* Кадр фиксированный, но в окне меньше 1024×768 он не обрезается,
+     а поджимается: сетка и так прокручивается внутри карточки, подвал
+     прибит снизу. На планшете 1024×768 размеры ровно 1024×768. */
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  background: var(--ds-color-surface-default);
+  box-shadow: var(--ds-shadow-shadows-12-dp-m);
+}
+
+/* ── Шапка кадра 64: заголовок услуги ──────────────────────── */
+.tb-head {
+  flex: 0 0 64px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4x);
+  padding: 0 var(--ds-space-6x);
+  background: var(--ds-color-surface-default);
+}
+.tb-head__title {
+  margin: 0;
+  font: var(--ds-font-header-s-20-normal-medium);
+  letter-spacing: var(--ds-font-header-s-20-normal-medium-spacing);
+  color: var(--ds-color-text-primary);
+}
+
+/* ── Вкладки карточки — Tabs ДС ─────────────────────────────
+   Строк вкладок больше ширины кадра, поэтому полоса прокручивается
+   по горизонтали (активная вкладка подведена к правому краю скриптом).
+   Полосу прокрутки не рисуем: вкладки листаются пальцем. Рамку снизу
+   рисует сам компонент (.ds-tabs) — свою не добавляем. */
+.tb-tabs {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.tb-tabs::-webkit-scrollbar { display: none; }
+.tb-tabs .ds-tab { flex: 0 0 auto; white-space: nowrap; }
+
+/* ── Контент вкладки: строка над сеткой, сетка, полоса ───────
+   16 от вкладок, поля 24 по бокам; снизу поля нет — полоса выделения
+   сама прижата к подвалу кадра. */
+.tb-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: var(--ds-space-4x) var(--ds-space-6x) 0;
+}
+
+/* ── Строка над сеткой 48: тумблер слева, группа справа ──────
+   Слева — Slide toggle «Включена», справа (прижата к правому краю
+   строки) — группа «выбор ресторана + Настройки» с зазором 16 между
+   ними (заказчик 16.11.2026). */
+.tb-toolbar {
+  flex: 0 0 48px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4x);                 /* 16 — минимум до группы */
+  min-width: 0;
+}
+.tb-toolbar__switch { flex: 0 0 auto; }
+.tb-toolbar__settings { flex: 0 0 auto; }
+/* группа «ресторан + Настройки»: 16 между ними, прижата вправо */
+.tb-toolbar__right {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-4x);                 /* 16 ресторан → Настройки */
+  flex: 0 0 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+/* поле с выпадающим списком (селекты панели настроек) */
+.tb-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1x);
+  min-width: 0;
+}
+
+/* Ресторан — как в вебе (web.html): Button ДС M / neutral / text с иконкой
+   storefront, названием и стрелкой, список — Menu (Container) ДС. */
+.tb-rest {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.tb-rest__name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* стрелка дропдауна — 4 от названия ресторана (как в вебе): в Button ДС
+   между слотами 8, поэтому гасим один шаг сетки отступов */
+.tb-rest__name + .ds-btn__icon { margin-left: calc(-1 * var(--ds-space-1x)); }
+/* меню ресторана — по ширине пункта Menu item, как в вебе */
+.tb-rest .tb-menu { width: 258px; }
+
+/* Select form ДС: рамку и состояния рисует компонент, свой фокус-ринг
+   браузера снимаем — иначе вокруг поля появляется второй контур */
+.tb-select {
+  width: 100%;                     /* компонент 250 — растягиваем по полю */
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.tb-select .ds-input { width: 100%; }
+.tb-select .ds-input__field { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Выпадающий список — Menu (Container) ДС: привязка к полю и предел высоты;
+   ширину пунктов задаёт поле. */
+.tb-menu {
+  position: absolute;
+  top: calc(100% + var(--ds-space-1x));
+  left: 0;
+  z-index: 30;
+  width: 100%;
+  /* компонент .ds-menu-container держит min-height: 418px под длинные
+     списки — в дропдауне поля он не нужен: высота по содержимому */
+  min-height: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.tb-menu[hidden] { display: none; }
+.tb-menu .ds-menu-item {
+  width: 100%;                     /* компонент 258 — растягиваем по полю */
+  border: 0;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+.tb-menu__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ds-color-icon-accent);
+  font-size: var(--ds-size-5x);
+}
+.tb-menu__check[hidden] { display: none; }
+
+/* ── Тумблер выключен: остаются тумблер и подпись ──────────
+   Прячем через display: none, чтобы место в раскладке не занималось. */
+.tb-offnote {
+  display: none;
+  margin: 0;
+  font: var(--ds-font-body-m-16-normal-regular);
+  color: var(--ds-color-text-secondary);
+  text-align: left;                /* в карточках текст всегда по левому краю */
+}
+body.tb-off .tb-offnote { display: block; }
+body.tb-off .tb-rest { display: none; }
+body.tb-off .tb-sched { display: none; }
+
+/* ── Сетка расписания: Card ДС, свой вертикальный скролл ────
+   Карточка занимает всё свободное место между строкой над сеткой и
+   полосой выделения. Поля вокруг сетки — 8, правого поля нет: полоса
+   прокрутки стоит у самого края карточки, поэтому отступ справа даёт
+   не карточка, а сама сетка (padding-right у .tb-board). */
+.tb-gridcard {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tb-gridcard__content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--ds-space-2x) 0 var(--ds-space-2x) var(--ds-space-2x);   /* 8 / 0 / 8 / 8 */
+}
+.tb-board {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-right: var(--ds-space-2x);
+  /* протяжка мышью/пальцем выделяет ячейки: выделение текста запрещено */
+  user-select: none;
+  -webkit-user-select: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-color-scroll-default-knob-color) transparent;
+  overscroll-behavior: contain;
+}
+
+/* ── Сетка 7 × 24 ────────────────────────────────────────────
+   В ДС компонента ячейки сетки нет: раскладка собрана на токенах, как
+   таблица стенда. Колонка времени 56 и строка сетки 44 — замеры макета. */
+.tb-grid {
+  display: grid;
+  grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+  grid-template-rows: var(--ds-size-9x);     /* шапка дней 36 */
+  grid-auto-rows: 44px;                      /* строки сетки 44 */
+  gap: var(--ds-space-1x);
+  min-width: 0;
+}
+.tb-grid__corner,
+.tb-grid__day,
+.tb-grid__time {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: var(--ds-font-caption-l-12-normal-medium-size);
+  line-height: var(--ds-font-caption-l-12-normal-medium-line);
+  color: var(--ds-color-text-secondary);
+}
+/* шапка дней закреплена: при скролле видно, где какой день */
+.tb-grid__corner,
+.tb-grid__day {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ds-color-surface-default);
+}
+.tb-grid__corner { padding-left: var(--ds-space-1x); }
+.tb-grid__day,
+.tb-grid__time {
+  justify-content: center;
+  padding: 0 var(--ds-space-1x);
+  cursor: pointer;
+  border-radius: var(--ds-radius-1x);
+}
+.tb-grid__day:hover,
+.tb-grid__time:hover { background: var(--ds-color-surface-hover); color: var(--ds-color-text-primary); }
+.tb-grid__day--on,
+.tb-grid__time--on {
+  background: var(--ds-palette-accent-10);
+  color: var(--ds-color-text-accent);
+}
+/* Колонка времени: интервал двумя строками по центру ячейки — «00:00» над
+   «01:00». Это единственное место, где текст стоит по центру: в карточках
+   он всегда слева. */
+.tb-grid__time {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  text-align: center;
+}
+.tb-grid__time-first,
+.tb-grid__time-second { display: block; }
+
+/* ячейка: цена 12 / regular / Text primary сверху, название тарифа
+   Caption S 8/10 / Text secondary снизу; каждая строка — одна, с многоточием */
+.tb-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--ds-space-1x) var(--ds-space-2x);
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-1x);
+  background: var(--tb-cell-bg, var(--ds-color-brand-neutral-super-light));
+  color: var(--tb-cell-ink, var(--ds-color-text-primary));
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.tb-cell:hover { filter: brightness(.97); }
+.tb-cell__price,
+.tb-cell__name {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.tb-cell__price {
+  font-size: var(--ds-font-caption-l-12-normal-regular-size);    /* 12 */
+  line-height: var(--ds-font-caption-l-12-normal-regular-line);  /* 16 */
+  letter-spacing: var(--ds-font-caption-l-12-normal-regular-spacing);
+  font-weight: var(--ds-typography-font-weight-regular);         /* 400 */
+  color: var(--ds-color-text-primary);
+}
+.tb-cell__name {
+  font-size: var(--ds-typography-caption-font-size-s);          /* 8 */
+  line-height: var(--ds-typography-caption-line-height-s);      /* 10 */
+  letter-spacing: var(--ds-typography-letter-spacing-none);
+  color: var(--ds-color-text-secondary);
+}
+/* выделение: контур акцента 1 px внутри ячейки (фон занят цветом тарифа).
+   Тень, а не border, — чтобы раскладка не сдвигалась. */
+.tb-cell--on { box-shadow: inset 0 0 0 1px var(--ds-color-text-accent); }
+
+/* ── Полоса выделения 72 под сеткой ─────────────────────────
+   Слева сводка выделения, рядом чипы тарифов, справа «Сбросить».
+   Полоса отделена от сетки линией и стоит вплотную к подвалу кадра. */
+.tb-rates {
+  flex: 0 0 72px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-4x);                 /* 16 */
+  min-width: 0;
+  margin-top: var(--ds-space-5x);          /* 20 — отступ от карточки сетки */
+  border-top: 1px solid var(--ds-color-stroke-default);
+}
+
+/* сводка выделения — по левому краю, как весь текст в карточках */
+.tb-rates__summary {
+  flex: 0 0 auto;
+  max-width: 200px;
+  font: var(--ds-font-body-s-14-normal-regular);
+  color: var(--ds-color-text-secondary);
+  text-align: left;
+}
+.tb-summary__line { display: block; }             /* строки сводки */
+.tb-summary__line--strong { color: var(--ds-color-text-primary); }   /* выделено число */
+.tb-rates__summary:empty { display: none; }
+
+/* Тарифы — чипы Chips ДС (Size M / Filled) строкой: фон чипа — цвет
+   тарифа (тот же, что заливка ячейки), слева название, справа цена.
+
+   Если чипы не влезают (узкий кадр, длинные названия, цены «за минуту»),
+   строка ПРОКРУЧИВАЕТСЯ по горизонтали, а не обрезается: однотипные
+   элементы при переполнении листают, а не прячут (правило ДС, как у
+   чипсов в мобильном режиме — `chips-mobile.css`). Способы: свайп,
+   колесо мыши, протяжка мышью — курсор-«лапка» grab / grabbing.
+   Родная полоса прокрутки скрыта, поэтому «есть продолжение»
+   показывают два сигнала: гаснущий край (маска) и обрезанный чип,
+   который виден до самой кнопки «Сбросить», но не под ней. */
+.tb-rates__chips {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--ds-space-2x);                 /* 8 — gap размера M */
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;                   /* полоса не рисуется */
+  /* место справа: последний чип не прилипает к «Сбросить» */
+  padding-right: var(--ds-space-2x);
+}
+.tb-rates__chips[hidden] { display: none; }
+.tb-rates__chips::-webkit-scrollbar { height: 0; }
+
+/* «Лапка» — только когда строку действительно есть куда тянуть */
+.tb-rates__chips--scroll { cursor: grab; }
+.tb-rates__chips--drag { cursor: grabbing; }
+
+/* Край, за которым есть ещё чипы, гаснет. Маска, а не градиент-подложка:
+   своих цветов не появляется — гасится то, что уже нарисовано. */
+.tb-rates__chips--more-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--ds-space-6x)), transparent);
+          mask-image: linear-gradient(to right, #000 calc(100% - var(--ds-space-6x)), transparent);
+}
+.tb-rates__chips--more-left {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--ds-space-6x)), transparent);
+          mask-image: linear-gradient(to left, #000 calc(100% - var(--ds-space-6x)), transparent);
+}
+.tb-rates__chips--more-left.tb-rates__chips--more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--ds-space-6x),
+    #000 calc(100% - var(--ds-space-6x)), transparent);
+          mask-image: linear-gradient(to right, transparent, #000 var(--ds-space-6x),
+    #000 calc(100% - var(--ds-space-6x)), transparent);
+}
+.tb-rates__chips .ds-chips {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  border: 1px solid transparent;           /* место под контур: высота не меняется */
+  cursor: pointer;
+  text-align: left;
+}
+/* «Лапка» важнее `pointer` чипа: чип одновременно и кнопка, и часть
+   тянущейся строки; клик при этом работает (тап без смещения) */
+.tb-rates__chips.tb-rates__chips--scroll .ds-chips { cursor: grab; }
+.tb-rates__chips.tb-rates__chips--drag .ds-chips { cursor: grabbing; }
+/* цвет тарифа держим и в состояниях: у ДС --filled:hover/--active свой фон */
+.tb-rates__chips .ds-chips.ds-chips--filled,
+.tb-rates__chips .ds-chips.ds-chips--filled:hover,
+.tb-rates__chips .ds-chips.ds-chips--filled:active {
+  background: var(--tb-chip-bg, var(--ds-color-chips-filled-default-background));
+  color: var(--tb-chip-ink, var(--ds-color-chips-text-color));
+}
+.tb-rates__chips .ds-chips.ds-chips--filled:hover { filter: brightness(.98); }
+.tb-rates__chips .ds-chips.ds-chips--filled:active { filter: brightness(.96); }
+/* применённый ко всем выделенным интервалам тариф — контур акцента 1 px */
+.tb-rates__chips .ds-chips.ds-chips--filled.tb-chip--on { border-color: var(--ds-color-stroke-accent); }
+.tb-rates__chips .ds-chips__chip-container {
+  justify-content: space-between;
+  gap: var(--ds-space-3x);                 /* 12 между названием и ценой */
+  min-width: 0;
+}
+.tb-rates__chips .ds-chips__chip-text {
+  background: none;                        /* у ДС у текста чипа фон = цвет текста */
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* цена в чипе — справа, цвет наследует от чипа */
+.tb-chip__price { flex: 0 0 auto; }
+
+/* «Сбросить» — только при выделении, всегда у правого края полосы */
+.tb-rates__reset { flex: 0 0 auto; margin-left: auto; }
+.tb-rates__reset[hidden] { display: none; }
+
+/* ── Подвал кадра 64: кнопки справа, прибит снизу ────────────
+   Высота фиксирована, поэтому подвал не уезжает при прокрутке сетки. */
+.tb-foot {
+  flex: 0 0 64px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--ds-space-6x);
+  border-top: 1px solid var(--ds-color-stroke-default);
+  background: var(--ds-color-surface-default);
+}
+.tb-foot__actions { flex: 0 0 auto; }
+
+/* ── Настройки: затемнение + панель справа (drawer) ──────────
+   Компонента панели в ДС нет (пробел ДС, как в variant-1/2): собрана
+   на токенах, затемнение — Backdrop ДС. Обе живут внутри кадра, поэтому
+   absolute, а не fixed: на планшете панель не выходит за 1024×768.
+   Ширина 380 — размер карточки «Настройки» из веб-версии. */
+.tb-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  border: 0;
+}
+.tb-scrim[hidden] { display: none; }
+
+.tb-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1001;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-width: 100%;
+  background: var(--ds-color-surface-default);
+  box-shadow: var(--ds-shadow-shadows-12-dp-m);
+}
+.tb-drawer[hidden] { display: none; }
+
+/* шапка панели: заголовок Body M 16 Medium — как заголовок карточки
+   «Настройки» в вебе */
+.tb-drawer__head {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4x);
+  padding: var(--ds-space-4x) var(--ds-space-6x);
+  border-bottom: 1px solid var(--ds-color-stroke-default);
+}
+.tb-drawer__title {
+  margin: 0;
+  font: var(--ds-font-body-m-16-normal-medium);
+  letter-spacing: var(--ds-font-body-m-16-normal-medium-spacing);
+  color: var(--ds-color-text-primary);
+  text-align: left;
+}
+.tb-drawer__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: var(--ds-space-4x) var(--ds-space-6x);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ds-color-scroll-default-knob-color) transparent;
+}
+.tb-drawer__foot {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ds-space-2x);
+  padding: var(--ds-space-4x) var(--ds-space-6x);
+  border-top: 1px solid var(--ds-color-stroke-default);
+}
+
+/* ── Настройки внутри панели ────────────────────────────────
+   Сборка как в веб-версии (карточка «Настройки»): селекты в колонку
+   с зазором 16, селекты → время 24, блоки времени между собой 20,
+   подпись → пара полей 8, поля в ряд 12. Пара «Минимальное время»
+   появляется только при включённом тумблере (заказчик 12.11.2026). */
+.tb-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-6x);                        /* 24 — селекты → время */
+  min-width: 0;
+}
+.tb-settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4x);                        /* 16 — между селектами */
+  min-width: 0;
+}
+.tb-settings__group--times { gap: var(--ds-space-5x); }   /* 20 — между блоками времени */
+.tb-settings__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2x);                        /* 8 — подпись → поля */
+  min-width: 0;
+}
+.tb-settings__label {
+  font: var(--ds-font-body-m-16-normal-regular);
+  color: var(--ds-color-text-primary);
+  text-align: left;
+}
+.tb-settings__switch { width: 100%; }
+/* подпись «Минимальное время» — тот же кегль, что у подписи блока в вебе
+   (Body M 16): у Slide toggle ДС заголовок 14/20, здесь он крупнее */
+.tb-settings__switch .ds-slide-toggle__title {
+  font: var(--ds-font-body-m-16-normal-regular);
+  color: var(--ds-color-text-primary);
+}
+/* «Минимальное время»: подпись слева, тумблер справа — как в вебе */
+.tb-settings__switch .ds-slide-toggle__row {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  width: 100%;
+}
+.tb-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-3x);                        /* 12 — поля в ряд */
+}
+.tb-times[hidden] { display: none; }
+/* поле времени — Input ДС с настоящим input внутри: рамку и подпись
+   рисует компонент, самому input оставляем только текст */
+.tb-time .ds-input__field {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  outline: none;
+}
+
+/* ── Снэкбар: по центру экрана, 32 от нижнего края ──────────
+   Своего положения у компонента нет — обёртка держит центровку и отступ
+   (--ds-space-8x = 32). Кнопка действия внутри — текстовая белая. */
+.tb-snackbar {
+  position: fixed;
+  left: 50%;
+  bottom: var(--ds-space-8x);
+  transform: translateX(-50%);
+  z-index: 1002;
+  display: flex;
+  justify-content: center;
+  max-width: calc(100% - var(--ds-space-8x));
+}
+.tb-snackbar[hidden] { display: none; }
+.tb-snackbar .ds-snackbar__label { white-space: nowrap; }
+.tb-snackbar .ds-btn.ds-btn--text { color: var(--ds-color-snackbar-complex-dark-text-color); }

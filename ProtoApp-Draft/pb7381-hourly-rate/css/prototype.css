@@ -353,11 +353,16 @@ body.pb-tariff-off .pb-status__tools { display: none; }
   gap: var(--ds-space-1x);
 }
 .pb-legend__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2x);              /* 8 — название тарифа → цена */
   white-space: nowrap;
   color: var(--ds-color-text-secondary);
   font-size: var(--ds-font-body-s-14-normal-regular-size);
   line-height: var(--ds-font-body-s-14-normal-regular-line);
 }
+.pb-legend__name,
+.pb-legend__price { white-space: nowrap; }
 .pb-dot {
   flex: 0 0 auto;
   width: var(--ds-size-4x);
@@ -477,7 +482,7 @@ body.pb-tariff-off .pb-status__tools { display: none; }
   min-height: 44px;
   transform: translate(-50%, -50%);
 }
-.pb-cell--on { box-shadow: inset 0 0 0 2px var(--ds-color-stroke-accent); }
+.pb-cell--on { box-shadow: inset 0 0 0 1px var(--ds-color-stroke-accent); }
 
 /* ── Пустое состояние и скелетон ──────────────────────────── */
 .pb-empty {

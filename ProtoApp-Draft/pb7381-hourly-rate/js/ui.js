@@ -119,13 +119,19 @@ window.PB7381_UI = (function () {
   /* Легенда тарифов: стоит под сеткой на прозрачном фоне (заказчик
      11.11.2026 — не серая плашка), при нехватке ширины прокручивается
      по горизонтали; ширина чипов — по содержимому */
+  /* Легенда тарифов: точка цвета + название и цена через 8 px, без скобок
+     (заказчик 14.11.2026). Ширина чипа — по содержимому, при нехватке
+     ширины легенда прокручивается по горизонтали. */
   function legendHtml() {
     return '<div class="pb-legend" role="list" aria-label="Тарифы">' +
       D.TARIFFS.map(function (tariff) {
         return '<span class="pb-legend__item" role="listitem">' +
           '<span class="pb-dot" style="--pb-dot-color: var(' + tariff.colorVar + ')"></span>' +
-          '<span class="pb-legend__label">' + esc(tariff.name) + ' (' +
-          esc(S.formatPrice(S.priceOf(tariff.id))) + ')</span></span>';
+          '<span class="pb-legend__label">' +
+            '<span class="pb-legend__name">' + esc(tariff.name) + '</span>' +
+            '<span class="pb-legend__price">' +
+              esc(S.formatPrice(S.priceOf(tariff.id))) + '</span>' +
+          '</span></span>';
       }).join('') + '</div>';
   }
 

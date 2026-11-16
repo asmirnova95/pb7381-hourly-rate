@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PB-7381 · Планшет 1024×768: карточка услуги, повременная тарификация</title>
+<!--
+  ЭКРАН: планшет 1024×768 — карточка услуги «Бильярд», вкладка
+  «Повременная тарификация». Отдельный файл рядом с веб-версией (web.html):
+  тот же рендер сетки, тарифов и настроек, но каркас — фиксированный кадр
+  1024×768 без шапки приложения и без бокового меню.
+
+  ЧТО ОТЛИЧАЕТСЯ ОТ ВЕБ-ВЕРСИИ (задача заказчика 14.11.2026):
+    • каркас — несдвигаемый кадр 1024×768: прокрутки у страницы нет;
+    • настройки убраны из постоянной правой колонки: вход — нейтральная
+      текстовая кнопка «Настройки» с шестерёнкой в строке над сеткой
+      (рядом с тумблером «Включена» и выбором ресторана), сами настройки
+      открываются панелью справа (drawer) поверх затемнения;
+    • сетка расписания прокручивается сама (свой скролл внутри карточки),
+      подвал кадра прибит снизу и не уезжает при прокрутке сетки;
+    • под сеткой — полоса выделения: сводка, чипы тарифов и «Сбросить».
+
+  КАРКАС — ТОЛЬКО ИЗ ДС:
+    • шапка кадра: заголовок Header S 20/28 medium + Button ДС
+      (neutral / text, иконка 20 «settings» — Material Icons из font.css ДС);
+    • вкладки карточки — компонент Tabs ДС (остальные вкладки вне задачи
+      PB-7381 — ds-tab--disabled); строки шире кадра, поэтому прокручиваются
+      по горизонтали, активная подведена к правому краю;
+    • строка над сеткой: Slide toggle ДС «Включена» слева, справа группой
+      выбор ресторана как в вебе (Button ДС M / neutral / text: иконка
+      storefront, название, стрелка; список — Menu (Container) ДС) и кнопка
+      «Настройки» — 16 между ними, группа прижата к правому краю строки;
+    • сетка 7×24 — Card ДС без заголовка, поля 8; ячейка: цена 12/regular и
+      название тарифа 10/secondary, по одной строке с многоточием;
+    • полоса под сеткой — сводка Body S, чипы Chips ДС (Size M / Filled,
+      фон — цвет тарифа), справа «Сбросить» (Button ДС, s / neutral / text);
+      если чипы не влезают в узком кадре, строка прокручивается по горизонтали
+      (свайп, колесо, протяжка мышью — курсор-«лапка»), край с продолжением
+      гаснет, а «Сбросить» стоит вне прокрутки — под кнопку ничего не уезжает;
+    • подвал — только кнопки Button ДС (m) справа: Закрыть / Сохранить /
+      Сохранить и закрыть;
+    • панель настроек — drawer справа (ширина 380 — размер карточки из
+      веба): своего компонента панели в ДС нет (пробел ДС, как в variant-1/2),
+      собрана на токенах; контролы — те же, что в веб-карточке «Настройки»;
+      затемнение — Backdrop ДС (ds-backdrop);
+    • снэкбар — Snackbar ДС (single / dark), всегда по центру экрана,
+      32 от нижнего края, одна строка, действие — текстовая белая кнопка.
+
+  ПРАВИЛА (заказчик 12.11.2026):
+    • только компоненты и токены iikoDS; литералами заданы лишь размеры
+      каркаса: кадр 1024×768, шапка 64, вкладки 32, строка над сеткой 48,
+      полоса выделения 72, подвал 64, колонка времени 56, строка сетки 44,
+      ширина панели настроек 380;
+    • текст в карточках — ВСЕГДА по левому краю (исключение — подпись
+      времени в колонке сетки, она центрируется по своей ячейке).
+-->
+
+<!-- Иконки — ДО стилей страницы: гугл-класс .material-icons задаёт начертание
+     (font-family); в tablet.css он перебит на Outlined — правило проекта
+     «иконки только контурные» -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+<link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined">
+
+<link rel="stylesheet" href="css/tablet.css">
+</head>
+<body class="pb-page pb-page--tablet">
+
+<div class="tb-frame" id="tb-frame">
+
+  <!-- ── Шапка кадра: заголовок услуги ──────────────────────── -->
+  <header class="tb-head">
+    <h1 class="tb-head__title">Бильярд</h1>
+  </header>
+  <!-- ── Вкладки карточки — Tabs ДС (строки шире кадра) ────── -->
+  <div class="ds-tabs tb-tabs" id="tb-tabs" role="tablist" aria-label="Разделы карточки услуги">
+    <button type="button" class="ds-tab ds-tab--disabled" role="tab" aria-selected="false" title="Вне задачи PB-7381">Основное</button>
+    <button type="button" class="ds-tab ds-tab--disabled" role="tab" aria-selected="false" title="Вне задачи PB-7381">Юридические требования</button>
+    <button type="button" class="ds-tab ds-tab--disabled" role="tab" aria-selected="false" title="Вне задачи PB-7381">Продажи</button>
+    <button type="button" class="ds-tab ds-tab--disabled" role="tab" aria-selected="false" title="Вне задачи PB-7381">Приготовление</button>
+    <button type="button" class="ds-tab ds-tab--disabled" role="tab" aria-selected="false" title="Вне задачи PB-7381">Доп. инфо</button>
+    <button type="button" class="ds-tab ds-tab--active" role="tab" aria-selected="true">Повременная тарификация</button>
+  </div>
+
+  <!-- ── Контент вкладки: строка над сеткой, сетка, полоса ── -->
+  <div class="tb-body">
+
+    <!-- Строка над сеткой 48: тумблер «Включена» слева, справа группой
+         выбор ресторана и вход в настройки — 16 между ними, группа прижата
+         к правому краю строки (заказчик 16.11.2026). Ресторан — как в вебе:
+         текстовая кнопка ДС с иконкой storefront, названием и стрелкой,
+         список — Menu (Container) ДС. -->
+    <div class="tb-toolbar">
+      <label class="ds-slide-toggle tb-toolbar__switch">
+        <span class="ds-slide-toggle__row">
+          <input class="ds-slide-toggle__input" type="checkbox" id="tb-enabled" checked>
+          <span class="ds-slide-toggle__track"></span>
+          <span class="ds-slide-toggle__title" id="tb-enabled-title">Включена</span>
+        </span>
+      </label>
+
+      <!-- Группа справа: выбор ресторана + «Настройки», между ними 16,
+           группа прижата к правому краю строки (заказчик 16.11.2026) -->
+      <div class="tb-toolbar__right">
+        <div class="tb-rest" id="tb-rest">
+          <button type="button" class="ds-btn ds-btn--m ds-btn--neutral ds-btn--text tb-rest__btn"
+                  id="tb-rest-btn" aria-haspopup="menu" aria-expanded="false">
+            <span class="ds-btn__icon"><span class="material-icons" aria-hidden="true">storefront</span></span>
+            <span class="ds-btn__label tb-rest__name" id="tb-rest-name">Прага</span>
+            <span class="ds-btn__icon"><span class="material-icons" aria-hidden="true">arrow_drop_down</span></span>
+          </button>
+          <div class="ds-menu-container tb-menu tb-rest__menu" id="tb-rest-menu" role="listbox" hidden></div>
+        </div>
+
+        <button type="button" class="ds-btn ds-btn--m ds-btn--neutral ds-btn--text tb-toolbar__settings"
+                id="tb-open-settings" aria-haspopup="dialog" aria-controls="tb-drawer" aria-expanded="false">
+          <span class="ds-btn__icon"><span class="material-icons" aria-hidden="true">settings</span></span>
+          <span class="ds-btn__label">Настройки</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Тумблер выключен: остаётся только подпись (как в вебе) -->
+    <p class="tb-offnote">Повременная тарификация выключена. Включите, чтобы увидеть расписание тарифов</p>
+
+    <!-- Сетка расписания: свой скролл, карточка Card/Outlined ДС -->
+    <div class="ds-card ds-card--outlined tb-gridcard tb-sched">
+      <div class="ds-card__content tb-gridcard__content">
+        <div id="tb-board" class="tb-board"></div>
+      </div>
+    </div>
+
+    <!-- Полоса под сеткой: сводка + чипы тарифов + «Сбросить» -->
+    <div class="tb-rates tb-sched">
+      <div class="tb-rates__summary" id="tb-sel"></div>
+      <div class="tb-rates__chips" id="tb-tariffs" role="group" aria-label="Доступные тарифы" hidden></div>
+      <button type="button" class="ds-btn ds-btn--s ds-btn--neutral ds-btn--text tb-rates__reset"
+              id="tb-reset" aria-label="Сбросить выделение интервалов" hidden>
+        <span class="ds-btn__label">Сбросить</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Подвал кадра: прибит снизу, действия справа ───────── -->
+  <footer class="tb-foot">
+    <div class="ds-btn-group ds-btn-group--horizontal tb-foot__actions">
+      <button type="button" class="ds-btn ds-btn--m ds-btn--neutral ds-btn--outlined" id="tb-cancel">
+        <span class="ds-btn__label">Закрыть</span>
+      </button>
+      <button type="button" class="ds-btn ds-btn--m ds-btn--accent ds-btn--filled" id="tb-save">
+        <span class="ds-btn__label" id="tb-save-label">Сохранить</span>
+      </button>
+      <button type="button" class="ds-btn ds-btn--m ds-btn--accent ds-btn--filled" id="tb-save-close">
+        <span class="ds-btn__label">Сохранить и закрыть</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ── Затемнение + панель настроек справа (drawer) ──────────
+       Контролы — те же, что в веб-версии в карточке «Настройки»
+       (js/web.js, web.html): два Select form ДС, «Округлять время до»
+       и «Минимальное время» парами Input ДС. -->
+  <button type="button" class="ds-backdrop tb-scrim" id="tb-scrim" aria-label="Закрыть настройки" hidden></button>
+
+  <aside class="tb-drawer" id="tb-drawer" role="dialog" aria-modal="true" aria-labelledby="tb-drawer-title" hidden>
+    <div class="tb-drawer__head">
+      <h2 class="tb-drawer__title" id="tb-drawer-title">Настройки</h2>
+    </div>
+    <div class="tb-drawer__body">
+      <div class="tb-settings">
+
+        <!-- Селекты: между ними 16 -->
+        <div class="tb-settings__group">
+
+          <!-- Режим тарификации — Select form ДС -->
+          <div class="tb-field">
+            <div class="ds-select-form ds-select-form--m ds-select-form--populated tb-select"
+                 id="tb-mode" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false"
+                 aria-labelledby="tb-mode-label">
+              <div class="ds-input ds-input--m ds-input--populated">
+                <div class="ds-input__frame">
+                  <div class="ds-input__content">
+                    <span class="ds-input__label" id="tb-mode-label">Режим тарификации</span>
+                    <span class="ds-input__field" data-value="mode">По абсолютному времени</span>
+                  </div>
+                  <span class="ds-input__icon"><span class="ds-icon-size ds-icon-size--5x"><span class="material-icons" aria-hidden="true">arrow_drop_down</span></span></span>
+                </div>
+              </div>
+            </div>
+            <div class="ds-menu-container tb-menu" id="tb-mode-menu" role="listbox" hidden></div>
+          </div>
+
+          <!-- Режим отображения цены — Select form ДС -->
+          <div class="tb-field">
+            <div class="ds-select-form ds-select-form--m ds-select-form--populated tb-select"
+                 id="tb-price" role="button" tabindex="0" aria-haspopup="listbox" aria-expanded="false"
+                 aria-labelledby="tb-price-label">
+              <div class="ds-input ds-input--m ds-input--populated">
+                <div class="ds-input__frame">
+                  <div class="ds-input__content">
+                    <span class="ds-input__label" id="tb-price-label">Режим отображения цены</span>
+                    <span class="ds-input__field" data-value="price">Цена за час</span>
+                  </div>
+                  <span class="ds-input__icon"><span class="ds-icon-size ds-icon-size--5x"><span class="material-icons" aria-hidden="true">arrow_drop_down</span></span></span>
+                </div>
+              </div>
+            </div>
+            <div class="ds-menu-container tb-menu" id="tb-price-menu" role="listbox" hidden></div>
+          </div>
+        </div>
+
+        <!-- Время: два блока с зазором 20 между ними -->
+        <div class="tb-settings__group tb-settings__group--times">
+
+          <!-- Округлять время до: подпись + пара полей Часы / Минуты -->
+          <div class="tb-settings__block">
+            <span class="tb-settings__label" id="tb-rounding-title">Округлять время до</span>
+            <div class="tb-times" role="group" aria-labelledby="tb-rounding-title">
+              <div class="ds-input ds-input--m tb-time">
+                <div class="ds-input__frame">
+                  <div class="ds-input__content">
+                    <span class="ds-input__label">Часы</span>
+                    <input class="ds-input__field" id="tb-rounding-hours" type="text" inputmode="numeric"
+                           maxlength="2" value="00" aria-label="Округлять время до: часы">
+                  </div>
+                </div>
+              </div>
+              <div class="ds-input ds-input--m tb-time">
+                <div class="ds-input__frame">
+                  <div class="ds-input__content">
+                    <span class="ds-input__label">Минуты</span>
+                    <input class="ds-input__field" id="tb-rounding-minutes" type="text" inputmode="numeric"
+                           maxlength="2" value="01" aria-label="Округлять время до: минуты">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Минимальное время: подпись слева, тумблер справа; пара полей
+               Часы / Минуты видна только при включённом тумблере -->
+          <div class="tb-settings__block">
+            <label class="ds-slide-toggle tb-settings__switch">
+              <span class="ds-slide-toggle__row">
+                <input class="ds-slide-toggle__input" type="checkbox" id="tb-mintime-on">
+                <span class="ds-slide-toggle__track"></span>
+                <span class="ds-slide-toggle__title" id="tb-mintime-title">Минимальное время</span>
+              </span>
+            </label>
+            <div class="tb-times" id="tb-mintime-fields" role="group" aria-labelledby="tb-mintime-title" hidden>
+              <div class="ds-input ds-input--m tb-time">
+                <div class="ds-input__frame">
+                  <div class="ds-input__content">
+                    <span class="ds-input__label">Часы</span>
+                    <input class="ds-input__field" id="tb-mintime-hours" type="text" inputmode="numeric"
+                           maxlength="2" value="00" aria-label="Минимальное время: часы">
+                  </div>
+                </div>
+              </div>
+              <div class="ds-input ds-input--m tb-time">
+                <div class="ds-input__frame">
+                  <div class="ds-input__content">
+                    <span class="ds-input__label">Минуты</span>
+                    <input class="ds-input__field" id="tb-mintime-minutes" type="text" inputmode="numeric"
+                           maxlength="2" value="00" aria-label="Минимальное время: минуты">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="tb-drawer__foot">
+      <button type="button" class="ds-btn ds-btn--m ds-btn--accent ds-btn--filled" id="tb-drawer-done">
+        <span class="ds-btn__label">Готово</span>
+      </button>
+    </div>
+
+  </aside>
+
+</div>
+
+<!-- ── Снэкбар: по центру экрана, 32 от нижнего края ──────── -->
+<div class="tb-snackbar" id="tb-snackbar" role="status" aria-live="polite" hidden></div>
+
+<script src="js/core.js"></script>
+<script src="js/tablet.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    window.PB7381_TABLET.init();
+  });
+</script>
+</body>
+</html>
