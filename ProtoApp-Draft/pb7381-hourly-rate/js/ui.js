@@ -839,9 +839,9 @@ window.PB7381_UI = (function () {
        Подпись 12/16 в пустом поле показывать нельзя: заказчик 27.11.2026 —
        «в селектах при создании периода другой шрифт и его размер, должен
        быть Body M 16 normal».
-     `errorText` включает **Error** ДС: рамка и подписи красные, под полем —
-     Support text 12/16 («Выберите тариф», «Выберите день», «Выберите
-     интервал»); в Empty красным становится и текст поля. */
+     `errorText` включает **Error** ДС: рамка и Support text красные
+     (12/16 — «Выберите тариф», «Выберите день», «Выберите интервал»),
+     а текст пустого поля остаётся серым, как в компоненте (Empty + Error). */
   function selectFieldHtml(kind, label, value, errorText) {
     var filled = !!value;
     return '<button type="button" class="ds-select-form ds-select-form--m pb-interval__field"' +
