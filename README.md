@@ -9,13 +9,6 @@
 - [Вариант 1 · список по дням](https://asmirnova95.github.io/pb7381-hourly-rate/ProtoApp-Draft/pb7381-hourly-rate/variant-1.html)
 - [Вариант 2 · сетка 7×24](https://asmirnova95.github.io/pb7381-hourly-rate/ProtoApp-Draft/pb7381-hourly-rate/variant-2.html)
 - [Веб-версия · карточка услуги iiko web](https://asmirnova95.github.io/pb7381-hourly-rate/ProtoApp-Draft/pb7381-hourly-rate/web.html)
-- [Планшет 1024×768 · карточка в несдвигаемом кадре](https://asmirnova95.github.io/pb7381-hourly-rate/ProtoApp-Draft/pb7381-hourly-rate/tablet.html)
-- [Адаптив · веб → планшет → телефон одной страницей](https://asmirnova95.github.io/pb7381-hourly-rate/ProtoApp-Draft/pb7381-hourly-rate/responsive.html)
-
-Планшет смотрят на 1024×768 или в окне не меньше 1024×768: кадр зафиксирован, при большем
-окне встаёт по центру, прокрутки у страницы нет; настройки открываются панелью справа.
-Адаптив открывают в обычном окне и меняют его ширину: страница сама переключает три готовые
-версии по границам **1280** и **768** — веб, планшет 1024×768 и мобильную сетку 7×24.
 
 Веб-версию смотрят в обычном окне браузера (расклад на 1440–1600 px): карточка услуги
 панелью справа поверх затемнения, сетка 7×24 (цена и тариф в ячейке) и колонка

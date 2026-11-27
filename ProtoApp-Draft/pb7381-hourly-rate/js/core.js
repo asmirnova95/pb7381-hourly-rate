@@ -34,11 +34,10 @@ window.PB7381_DATA = (function () {
      цены и названия (мобильный вариант 2, js/ui.js и компактный расклад
      js/web.js); в десктопной ячейке по-прежнему цена и название.
 
-     `markVar` — насыщенная ступень той же шкалы (Neutral/400, Accent/500,
-     Negative/500); в мобильном варианте 2 она красит точку в списке тарифов
-     (js/ui.js). Веб-прототип с 13.11.2026 берёт для точки `colorVar` — тот же
-     бледный цвет, что у заливки ячейки (заказчик: «цвет точки должен совпадать
-     с бледным цветом ячейки»), поэтому `markVar` в веб-раскладке не читается. */
+     `colorVar` — единственный цвет тарифа: заливка ячейки/строки и точка
+     в легенде и в карточках периодов. Бледная ступень палитры, одинаковая во
+     всех вариантах (заказчик 27.11.2026: «кружочки периодов должны быть по
+     цвету такие же, как и в предыдущих версиях»). */
   var TARIFFS = [
     {
       id: 'base',
@@ -47,8 +46,7 @@ window.PB7381_DATA = (function () {
       letter: 'Б',
       system: true,
       colorVar: '--ds-palette-neutral-50',
-      inkVar: '--ds-color-text-primary',
-      markVar: '--ds-palette-neutral-400'
+      inkVar: '--ds-color-text-primary'
     },
     {
       id: 'happy',
@@ -57,8 +55,7 @@ window.PB7381_DATA = (function () {
       letter: 'С',
       system: false,
       colorVar: '--ds-palette-accent-10',
-      inkVar: '--ds-color-text-primary',
-      markVar: '--ds-palette-accent-500'
+      inkVar: '--ds-color-text-primary'
     },
     {
       id: 'weekend',
@@ -67,8 +64,7 @@ window.PB7381_DATA = (function () {
       letter: 'В',
       system: false,
       colorVar: '--ds-palette-negative-50',
-      inkVar: '--ds-color-text-primary',
-      markVar: '--ds-palette-negative-500'
+      inkVar: '--ds-color-text-primary'
     }
   ];
 
@@ -107,13 +103,21 @@ window.PB7381_DATA = (function () {
     [[5, 6], 18, 24, 'base']
   ];
 
+  /* Периоды варианта 2.1 в данных не лежат: первый вход в прототип — только
+     карточка базовой цены, периоды пользователь создаёт кнопкой «Добавить
+     период» (заказчик 27.11.2026). Черновик новой карточки пустой
+     (js/ui.js: newPeriodDraft), созданные периоды живут в памяти страницы:
+     period = { tariff: id тарифа, days: [день 0–6], hours: [час начала 0–23] } */
+
   /* Сообщения снэкбара (§8, §4.3) — тексты брифа, менять нельзя */
   var TEXTS = {
     saved: 'Изменения сохранены',
     saveError: 'Не удалось сохранить изменения',
     applied: 'Применено: ',
-    noOtherTariffs: 'Других тарифов нет'
+    noOtherTariffs: 'Других тарифов нет',
+    periodRemoved: 'Период удалён'
   };
+
 
   return {
     DAYS_SHORT: DAYS_SHORT,

@@ -484,6 +484,160 @@ body.pb-tariff-off .pb-status__tools { display: none; }
 }
 .pb-cell--on { box-shadow: inset 0 0 0 1px var(--ds-color-stroke-accent); }
 
+/* ── Вариант 2.1: периоды над базовой ценой ─────────────────
+   Макет: Figma «Номенклатура V2 Redesign», секция «Вариант 2.1»
+   (узел 19248-13041). Экран: карточки созданных периодов, под ними
+   такая же карточка базовой цены (не кликабельная) и кнопка
+   «Добавить период» — Button M Outlined во всю ширину. На первом входе
+   периодов нет: видна только карточка базовой цены с подписью
+   «Пн-Вс, Все время» (заказчик 27.11.2026), периоды добавляет пользователь.
+
+   Карточка периода 72 = 12 + 24 + 4 + 20 + 12: поля 12, r8, белый
+   фон, рамка 1 #E0E0E0 **внутри карточки** (в макете stroke align center),
+   поэтому она нарисована `box-shadow: inset` — с обычной рамкой карточка
+   выходила 74 и все внутренние отступы съезжали на 1; точка цвета тарифа 16,
+   название 16/24, под ним дни и интервалы 14/20 со сдвигом 24
+   (точка 16 + зазор 8), цена 12/16 справа по центру.
+   Зазор между карточками 12, от строки «Включена» до первой карточки 12,
+   карточка → «Добавить период» 12 (Figma 19247:12158). */
+.pb-periods {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3x);
+  padding: var(--ds-space-3x) var(--ds-space-4x) var(--ds-space-4x);
+}
+
+.pb-period {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2x);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--ds-space-3x);
+  border: 0;                            /* карточка-кнопка: гасим UA-рамку 2 */
+  box-shadow: inset 0 0 0 1px var(--ds-color-stroke-default);
+  border-radius: var(--ds-radius-2x);
+  background: var(--ds-color-surface-default);
+  font-family: inherit;
+  text-align: left;
+  box-sizing: border-box;
+}
+/* карточка периода кликабельна — открывает «Изменение периода»;
+   базовая цена — такая же карточка, но без нажатия (это не кнопка) */
+button.pb-period { cursor: pointer; }
+button.pb-period:active { filter: brightness(0.97); }
+
+.pb-period__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1x);
+  min-width: 0;
+}
+.pb-period__title {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2x);
+  min-width: 0;
+}
+.pb-period__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ds-color-text-primary);
+  font-size: var(--ds-font-body-m-16-normal-medium-size);
+  line-height: var(--ds-font-body-m-16-normal-medium-line);
+  letter-spacing: var(--ds-font-body-m-16-normal-medium-spacing);
+  font-weight: var(--ds-typography-font-weight-medium);
+}
+/* подпись стоит под названием: сдвиг 24 = точка 16 + зазор 8 */
+.pb-period__sub {
+  padding-left: calc(var(--ds-size-4x) + var(--ds-space-2x));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-font-body-s-14-normal-regular-size);
+  line-height: var(--ds-font-body-s-14-normal-regular-line);
+}
+.pb-period__price {
+  flex: 0 0 auto;
+  color: var(--ds-color-text-secondary);
+  font-size: var(--ds-font-caption-l-12-normal-regular-size);
+  line-height: var(--ds-font-caption-l-12-normal-regular-line);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* кнопка «Добавить период» — на всю ширину карточек */
+.pb-periods__add { width: 100%; }
+
+/* ── Диалог «Периоды пересекаются» (компонент ДС Dialog) ────
+   Собран классами ДС: ds-dialog-view → header (__label) → content
+   (__scroll) → footer (__action + ds-btn). Своё — только положение:
+   по центру колонки прототипа (390, как у шторки), над затемнением
+   (`.pb-scrim`, z-index 24) и ниже снэкбара (30).
+   Пробелы ДС: у Dialog view жёсткие width 500 и min-height 364 —
+   ширину на телефоне задаёт мобильный слой ДС (`[data-mode="mobile"]`),
+   высоту отпускаем по контенту. Паддингов шапки и контента в css
+   компонента нет, их собирает обвязка на токенах ДС — как на стенде
+   Dialog_DS/demo.html. Кнопки в столбик на всю ширину: правило
+   мобильного Dialog ДС (components-mobile/…/dialog-mobile.css). */
+.pb-dialog {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* диалог живёт в колонке прототипа, как шторка: 390 — ширина каркаса */
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 390px;
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ds-space-6x);
+  box-sizing: border-box;
+}
+.pb-dialog[hidden] { display: none; }
+.pb-dialog .ds-dialog-view {
+  min-height: 0;
+  height: auto;
+  max-height: 100%;
+}
+.pb-dialog .ds-dialog-header {
+  gap: var(--ds-dialog-header-gap, var(--ds-space-2x));
+  padding: var(--ds-dialog-header-pad-top, var(--ds-space-6x))
+           var(--ds-dialog-header-pad-right, var(--ds-space-6x))
+           var(--ds-dialog-header-pad-bottom, var(--ds-space-2x))
+           var(--ds-dialog-header-pad-left, var(--ds-space-6x));
+}
+/* заголовок диалога переносится: в css ДС он одной строкой (nowrap) */
+.pb-dialog .ds-dialog-header__label { white-space: normal; }
+.pb-dialog .ds-dialog-content { width: 100%; min-height: 0; }
+.pb-dialog .ds-dialog-content__scroll {
+  padding: var(--ds-space-2x) var(--ds-space-6x) var(--ds-space-4x);
+  overflow-y: auto;
+}
+/* у `.ds-dialog-footer` в css ДС жёсткая width 501 при диалоге 500 */
+.pb-dialog .ds-dialog-footer { width: 100%; flex-shrink: 0; }
+.pb-dialog .ds-dialog-footer__action {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ds-space-2x);
+  height: auto;
+}
+.pb-dialog__text {
+  margin: 0;
+  color: var(--ds-color-dialog-content-text-color);
+  font: var(--ds-font-body-s-14-normal-regular);
+  letter-spacing: var(--ds-font-body-s-14-normal-regular-spacing);
+}
+
 /* ── Пустое состояние и скелетон ──────────────────────────── */
 .pb-empty {
   flex: 1 1 auto;
@@ -518,6 +672,8 @@ body.pb-tariff-off .pb-status__tools { display: none; }
   animation: pb-pulse 1.2s ease-in-out infinite;
 }
 .pb-skeleton__row--chip { height: 44px; }
+/* вариант 2.1: карточка периода — 72, как в макете */
+.pb-skeleton__row--card { height: 72px; }
 @keyframes pb-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: .55; }
@@ -885,9 +1041,22 @@ body.pb-tariff-off .pb-status__tools { display: none; }
   height: var(--ds-size-5x);
   fill: currentColor;
 }
-/* значение поля — всегда одна строка: не влезло — начало и «...(еще N)»
-   считает js/ui.js, CSS-эллипсис страхует от обрезки на пиксель */
+/* значение поля — всегда Body M 16 normal (заказчик 27.11.2026: «в селектах
+   при создании периода другой шрифт и его размер, должен быть Body M 16
+   normal»); кегль не наследуется от кнопки `<button>` (у неё в UA 13,3/16).
+   Плюс всегда одна строка: не влезло — начало и «...(еще N)» считает
+   js/ui.js, CSS-эллипсис страхует от обрезки на пиксель.
+
+   Empty по ДС (fixes.md п. 28: «по ДС Empty — только значение 16/24 без
+   подписи»): подписи 12/16 в пустом поле нет, название поля стоит этой же
+   строкой значения Body M 16/24; цвет вторичный (#616161) даёт сам ДС —
+   fixes.css: `.ds-input--m.ds-input--empty … .ds-input__field`, в Error
+   текст остаётся серым, как в компоненте. */
 .pb-interval__field .ds-input__field {
+  font-size: var(--ds-font-body-m-16-normal-regular-size);
+  line-height: var(--ds-font-body-m-16-normal-regular-line);
+  letter-spacing: var(--ds-font-body-m-16-normal-regular-spacing);
+  font-weight: var(--ds-font-body-m-16-normal-regular-weight);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

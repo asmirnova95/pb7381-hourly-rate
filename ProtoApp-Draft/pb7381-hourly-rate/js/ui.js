@@ -1,15 +1,24 @@
 /* ============================================================
-   PB-7381 · рендер и поведение экрана (оба варианта)
+   PB-7381 · рендер и поведение экрана (все варианты)
 
-   Один модуль на две страницы: variant-1.html («список по дням»)
-   и variant-2.html («сетка 7×24»). Различие — только в разметке
-   области расписания (bodyHtml), поведение общее: включение,
-   выбор дня, выделение интервалов (тап и протяжка), футер
-   выделения, шторка тарифа, настройки, снэкбар, сохранение.
+   Один модуль на страницы: variant-1.html («список по дням»),
+   variant-2.html («сетка 7×24») и variant-2-1.html («периоды»,
+   вариант 2.1). Различие — только в разметке области расписания
+   (bodyHtml), поведение общее: включение, выбор дня, выделение
+   интервалов (тап и протяжка), футер выделения, шторка тарифа,
+   настройки, снэкбар, сохранение. В варианте 2.1 вместо сетки —
+   карточки периодов над карточкой базовой цены и кнопка
+   «Добавить период»; карточка открывает «Изменение периода».
 
    Зависит от js/core.js.
    DOM-контракт страницы: #pb-body, #selbar, #scrim, #sheet (#sheet-inner),
    #settings, #interval-page (#interval-fields — экран «Изменить тариф»),
+   #period-page (#period-fields, #period-title, #period-close,
+   #period-secondary/-label, #period-primary/-label — экран «Новый период» /
+   «Изменение периода» варианта 2.1),
+   #period-dialog (#period-dialog-title, #period-dialog-text,
+   #period-dialog-confirm, #period-dialog-cancel, #period-dialog-scrim —
+   диалог «Периоды пересекаются»),
    #snackbar, #enabled, #open-restaurant, #open-settings, #btn-close, #btn-save.
    ============================================================ */
 
@@ -21,6 +30,8 @@ window.PB7381_UI = (function () {
   var SEL = window.PB7381_SEL;
 
   var variant = 1;
+  /* вариант 2.1: вместо сетки — периоды карточками (Figma 19248-13041) */
+  var periodsMode = false;
   var el = {};
   var state = {
     day: 0,
@@ -29,10 +40,23 @@ window.PB7381_UI = (function () {
     interval: null,         /* черновик экрана интервала: { day, hour, tariff } */
     intervalDays: [],       /* дни, выбранные в шторке «День» (множественный выбор) */
     intervalHours: [],      /* часы, выбранные в шторке «Интервал» (множественный выбор) */
+    period: null,           /* черновик экрана периода: { id, tariff, days, hours } */
+    periods: [],            /* периоды варианта 2.1: первый вход — пусто, дальше
+                               только созданные пользователем карточки
+                               (заказчик 27.11.2026) */
+    periodErrors: null,     /* ошибки полей экрана периода: { tariff, day, time };
+                               появляются после «Добавить», гаснут с выбором */
+    periodClash: null,      /* период, с которым пересекается черновик —
+                               пока открыт диалог подтверждения */
     saving: false,
     lastApply: null
   };
+  /* чей черновик правят шторки «Тариф / День / Интервал»: экран интервала
+     (вариант 1) или экран периода (вариант 2.1) */
+  var draftOwner = 'interval';
+  var periodSeq = 0;        /* счётчик id периодов: новые получают следующий */
   var drag = null;
+
   var suppressClickUntil = 0;
   var HOURS = 24;           /* часов в сутках: строка шторки «Интервал» на каждый час */
 
@@ -44,6 +68,8 @@ window.PB7381_UI = (function () {
     chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.3 5.7 8 7l5 5-5 5 1.3 1.3L15.6 12z"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
     arrowDown: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>',
+    /* add — для кнопки «Добавить период» варианта 2.1 */
+    add: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
     checkBoxOn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-9 14-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>',
     checkBoxOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14H5V5h14m0-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>',
     /* Type=Indeterminate — часть вложенных пунктов выбрана (родительская строка «все») */
@@ -189,25 +215,152 @@ window.PB7381_UI = (function () {
       '</div>';
   }
 
+  /* ── Вариант 2.1: периоды тарифов ─────────────────────────
+     Первый экран по макету (узел 19248-13041): карточки созданных
+     периодов, под ними такая же карточка базовой цены (без нажатия)
+     и кнопка «Добавить период». Карточка 343×72: точка цвета тарифа 16,
+     название 16/24, под ним дни и интервалы 14/20, цена 12/16 справа.
+
+     Базовая цена — «остаток» расписания: как только появляется хоть один
+     период, её подпись становится «Остальное время», иначе «Все время». */
+
+  function findPeriod(id) {
+    var list = state.periods || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { return list[i]; }
+    }
+    return null;
+  }
+
+  /* Периоды варианта 2.1 на первом входе не создаются: показывается только
+     карточка базовой цены, остальные пользователь добавляет кнопкой
+     «Добавить период» (заказчик 27.11.2026). */
+
+  /* Черновик нового периода пустой: ни тариф, ни дни, ни часы не выбраны —
+     все три поля стоят в состоянии Empty ДС, чекбоксы в шторках сняты
+     (заказчик 27.11.2026: «все инпуты должны быть в состоянии empty»).
+     Обязательность проверяет savePeriod(): пустое поле получает Error
+     и подпись «Выберите тариф / день / интервал». */
+  function newPeriodDraft() {
+    return { id: null, tariff: null, days: [], hours: [] };
+  }
+
+  /* Дни периода подписью: все семь — «Пн-Вс», подряд — «Пн-Пт»,
+     иначе короткие названия через запятую */
+  function periodDayLabel(days) {
+    var list = (days || []).slice().sort(function (a, b) { return a - b; });
+    if (!list.length) { return ''; }
+    if (list.length === D.DAYS_LONG.length) {
+      return D.DAYS_SHORT[0] + '-' + D.DAYS_SHORT[D.DAYS_SHORT.length - 1];
+    }
+    var contiguous = list.every(function (day, index) {
+      return index === 0 || day === list[index - 1] + 1;
+    });
+    if (contiguous && list.length > 1) {
+      return D.DAYS_SHORT[list[0]] + '-' + D.DAYS_SHORT[list[list.length - 1]];
+    }
+    return list.map(function (day) { return D.DAYS_SHORT[day]; }).join(', ');
+  }
+
+  /* Подпись периода в карточке: «Пн-Пт, 11:00 - 12:00» */
+  function periodSubLabel(period) {
+    var days = periodDayLabel(period.days);
+    var hours = intervalHourTokens(period.hours).join(', ');
+    return days && hours ? days + ', ' + hours : (days || hours);
+  }
+
+  function baseTariff() {
+    for (var i = 0; i < D.TARIFFS.length; i++) {
+      if (D.TARIFFS[i].system) { return D.TARIFFS[i]; }
+    }
+    return D.TARIFFS[0];
+  }
+
+  /* Карточка периода — кнопка: открывает «Изменение периода». Точка цвета —
+     тот же бледный цвет тарифа, что у заливки ячеек вариантов 1 и 2
+     (`colorVar`, заказчик 27.11.2026: «кружочки периодов должны быть по цвету
+     такие же, как и в предыдущих версиях»), а не насыщенная ступень */
+  function periodCardHtml(period) {
+    var tariff = S.tariff(period.tariff);
+    var sub = periodSubLabel(period);
+    return '<button type="button" class="pb-period" data-period="' + period.id + '"' +
+      ' aria-label="' + esc('Изменить период: ' + tariff.name + ', ' + sub) + '">' +
+      periodicHtml(tariff, sub) +
+    '</button>';
+  }
+
+  /* Внутренняя разметка карточки: общая у периода и у базовой цены.
+     Точка есть у обеих карточек (в макете у «Базовой цены» тоже точка) */
+  function periodicHtml(tariff, sub) {
+    return '<span class="pb-period__main">' +
+        '<span class="pb-period__title">' +
+          '<span class="pb-dot" style="--pb-dot-color: var(' + tariff.colorVar + ')"></span>' +
+          '<span class="pb-period__name">' + esc(tariff.name) + '</span>' +
+        '</span>' +
+        '<span class="pb-period__sub">' + esc(sub) + '</span>' +
+      '</span>' +
+      '<span class="pb-period__price">' + esc(S.priceLabel(tariff.id)) + '</span>';
+  }
+
+  /* Базовая цена — не кнопка: тап по ней ничего не открывает.
+     Подпись: без периодов карточка отвечает за всё время недели —
+     «Пн-Вс, Все время» (заказчик 27.11.2026); когда периоды есть, над ней
+     остаётся «Остальное время», как в макете */
+  function basePeriodCardHtml() {
+    var tariff = baseTariff();
+    var sub = (state.periods && state.periods.length)
+      ? 'Остальное время'
+      : D.DAYS_SHORT[0] + '-' + D.DAYS_SHORT[D.DAYS_SHORT.length - 1] + ', Все время';
+    return '<div class="pb-period pb-period--base">' +
+      periodicHtml(tariff, sub) +
+    '</div>';
+  }
+
+  /* «Добавить период» — Button M Outlined: контурная иконка add 20 + подпись */
+  function addPeriodButtonHtml() {
+    return '<button type="button" class="ds-btn ds-btn--m ds-btn--neutral ds-btn--outlined' +
+      ' pb-periods__add" data-period-add aria-haspopup="dialog">' +
+      '<span class="ds-btn__icon">' + ICON.add + '</span>' +
+      '<span class="ds-btn__label">Добавить период</span>' +
+    '</button>';
+  }
+
+  function periodsHtml() {
+    var cards = (state.periods || []).map(periodCardHtml).join('');
+    return '<div class="pb-periods" role="group" aria-label="Периоды тарифов">' +
+      cards + basePeriodCardHtml() + addPeriodButtonHtml() +
+    '</div>';
+  }
+
+  function periodsSkeletonHtml() {
+    var rows = '';
+    for (var i = 0; i < 4; i++) {
+      rows += '<div class="pb-skeleton__row pb-skeleton__row--card"></div>';
+    }
+    return '<div class="pb-skeleton" aria-hidden="true">' + rows + '</div>';
+  }
+
   function bodyHtml() {
     if (!D.SERVICE.enabled) { return emptyHtml(); }
+    if (periodsMode) { return periodsHtml(); }
     return variant === 2 ? gridHtml() : chipsHtml() + rowsHtml();
   }
 
   /* ── Отрисовка ──────────────────────────────────────────── */
 
   function renderBody() {
-    var scroller = el.body.querySelector('.pb-list, .pb-grid');
+    var scroller = el.body.querySelector('.pb-list, .pb-grid, .pb-periods');
     var scrollTop = scroller ? scroller.scrollTop : 0;
     el.body.innerHTML = bodyHtml();
-    var next = el.body.querySelector('.pb-list, .pb-grid');
+    var next = el.body.querySelector('.pb-list, .pb-grid, .pb-periods');
     if (next && scrollTop) { next.scrollTop = scrollTop; }
     syncSelection();
   }
 
   function renderSkeleton() {
-    el.body.innerHTML = skeletonHtml();
+    el.body.innerHTML = periodsMode ? periodsSkeletonHtml() : skeletonHtml();
   }
+
 
   /* Подсветка выделения без перерисовки — чтобы не сбрасывать скролл.
      В варианте 1 выделения нет: тап по карточке открывает экран интервала. */
@@ -677,17 +830,37 @@ window.PB7381_UI = (function () {
      единственный выбор, «День» и «Интервал» — множественный (чекбоксы
      и кнопка «Применить»). */
 
-  function selectFieldHtml(kind, label, value) {
+  /* Поле-кнопка Select form. Два состояния ДС:
+     • **Populated** — подпись 12/16 (`ds-input__label`) и значение
+       Body M 16/24 (`.ds-input__field`);
+     • **Empty** — как в ДС (fixes.md п. 28: «по ДС Empty — только значение
+       16/24 без подписи»): подписи 12/16 нет, название поля стоит в строке
+       значения теми же Body M 16/24, цвет вторичный (`ds-input--empty`).
+       Подпись 12/16 в пустом поле показывать нельзя: заказчик 27.11.2026 —
+       «в селектах при создании периода другой шрифт и его размер, должен
+       быть Body M 16 normal».
+     `errorText` включает **Error** ДС: рамка и подписи красные, под полем —
+     Support text 12/16 («Выберите тариф», «Выберите день», «Выберите
+     интервал»); в Empty красным становится и текст поля. */
+  function selectFieldHtml(kind, label, value, errorText) {
+    var filled = !!value;
     return '<button type="button" class="ds-select-form ds-select-form--m pb-interval__field"' +
-      ' data-interval-field="' + kind + '" aria-haspopup="dialog">' +
-      '<span class="ds-input ds-input--m ds-input--populated">' +
+      ' data-interval-field="' + kind + '" aria-haspopup="dialog"' +
+      (errorText ? ' aria-invalid="true"' : '') + '>' +
+      '<span class="ds-input ds-input--m' + (filled ? ' ds-input--populated' : ' ds-input--empty') +
+        (errorText ? ' ds-input--error' : '') + '">' +
         '<span class="ds-input__frame">' +
           '<span class="ds-input__content">' +
-            '<span class="ds-input__label">' + esc(label) + '</span>' +
-            '<span class="ds-input__field">' + esc(value) + '</span>' +
+            (filled ? '<span class="ds-input__label">' + esc(label) + '</span>' : '') +
+            '<span class="ds-input__field">' + esc(filled ? value : label) + '</span>' +
           '</span>' +
           '<span class="ds-input__icon">' + ICON.arrowDown + '</span>' +
         '</span>' +
+        (errorText
+          ? '<span class="ds-input__support-row">' +
+              '<span class="ds-input__support">' + esc(errorText) + '</span>' +
+            '</span>'
+          : '') +
       '</span></button>';
   }
 
@@ -765,17 +938,16 @@ window.PB7381_UI = (function () {
     return '...(еще ' + tokens.length + ')';
   }
 
-  /* Пересчёт подписей «День» и «Интервал» под фактическую ширину полей */
+  /* Пересчёт подписей «День» и «Интервал» под фактическую ширину полей.
+     Пустое поле (Empty) показывает название поля — его текст не трогаем. */
   function fitIntervalFieldValues() {
     if (!el.intervalFields) { return; }
+    var days = intervalDayTokens(state.intervalDays);
+    var hours = intervalHourTokens(state.intervalHours);
     var day = el.intervalFields.querySelector('[data-interval-field="day"] .ds-input__field');
     var time = el.intervalFields.querySelector('[data-interval-field="time"] .ds-input__field');
-    if (day) {
-      day.textContent = fitFieldValue(intervalDayTokens(state.intervalDays), 'Не выбрано', day);
-    }
-    if (time) {
-      time.textContent = fitFieldValue(intervalHourTokens(state.intervalHours), 'Не выбрано', time);
-    }
+    if (day && days.length) { day.textContent = fitFieldValue(days, '', day); }
+    if (time && hours.length) { time.textContent = fitFieldValue(hours, '', time); }
   }
 
   function renderIntervalFields() {
@@ -789,6 +961,7 @@ window.PB7381_UI = (function () {
   }
 
   function openIntervalPage(day, hour) {
+    draftOwner = 'interval';
     state.interval = { day: day, hour: hour, tariff: S.get(day, hour) };
     state.intervalDays = [day];
     state.intervalHours = [hour];
@@ -813,6 +986,268 @@ window.PB7381_UI = (function () {
 
   function isIntervalOpen() { return !!el.interval && !el.interval.hidden; }
 
+  /* ── Экран «Новый период» / «Изменение периода» (вариант 2.1) ──
+     Тот же состав, что у экрана интервала — три Select form «Тариф»,
+     «День», «Интервал», — но результат не правка сетки, а карточка
+     периода. Меняются только заголовок и нижние кнопки: новый период —
+     «Новый период» / «Закрыть» / «Добавить», существующий —
+     «Изменение периода» / «Удалить» / «Сохранить».
+     «Удалить» — Negative Outlined (заказчик 27.11.2026): опасное действие
+     помечено красным контуром и красной подписью, но заливкой не выделено —
+     главная кнопка экрана «Сохранить» (Accent Filled). Поэтому цвет
+     второй кнопки переключается вместе с ролью: «Закрыть» — Neutral
+     Outlined, «Удалить» — Negative Outlined. */
+
+  function syncPeriodFoot() {
+    var isNew = !state.period || !state.period.id;
+    if (el.periodTitle) { el.periodTitle.textContent = isNew ? 'Новый период' : 'Изменение периода'; }
+    if (el.periodSecondary) {
+      el.periodSecondary.classList.toggle('ds-btn--negative', !isNew);
+      el.periodSecondary.classList.toggle('ds-btn--neutral', isNew);
+    }
+    if (el.periodSecondaryLabel) { el.periodSecondaryLabel.textContent = isNew ? 'Закрыть' : 'Удалить'; }
+    if (el.periodPrimaryLabel) { el.periodPrimaryLabel.textContent = isNew ? 'Добавить' : 'Сохранить'; }
+  }
+
+  /* Ошибки видны только у пустых полей и гаснут, как только значение
+     появилось: флаги из state.periodErrors пересчитываются на каждой
+     перерисовке (после выбора в шторке renderDraftFields → сюда). */
+  function renderPeriodFields() {
+    if (!el.periodFields || !state.period) { return; }
+    var period = state.period;
+    var errors = state.periodErrors || {};
+    errors.tariff = !!errors.tariff && !period.tariff;
+    errors.day = !!errors.day && !(period.days || []).length;
+    errors.time = !!errors.time && !(period.hours || []).length;
+    state.periodErrors = errors;
+    el.periodFields.innerHTML =
+      selectFieldHtml('tariff', 'Тариф',
+        period.tariff ? intervalTariffLabel(period.tariff) : '',
+        errors.tariff ? 'Выберите тариф' : '') +
+      selectFieldHtml('day', 'День', intervalDayTokens(period.days).join(', '),
+        errors.day ? 'Выберите день' : '') +
+      selectFieldHtml('time', 'Интервал', intervalHourTokens(period.hours).join(', '),
+        errors.time ? 'Выберите интервал' : '');
+    fitPeriodFieldValues();
+  }
+
+  /* Пересчёт подписей «День» и «Интервал» под фактическую ширину полей.
+     Пустое поле (Empty) показывает название поля — его текст не трогаем. */
+  function fitPeriodFieldValues() {
+    if (!el.periodFields || !state.period) { return; }
+    var days = intervalDayTokens(state.period.days);
+    var hours = intervalHourTokens(state.period.hours);
+    var day = el.periodFields.querySelector('[data-interval-field="day"] .ds-input__field');
+    var time = el.periodFields.querySelector('[data-interval-field="time"] .ds-input__field');
+    if (day && days.length) { day.textContent = fitFieldValue(days, '', day); }
+    if (time && hours.length) { time.textContent = fitFieldValue(hours, '', time); }
+  }
+
+  /* id — существующий период («Изменение периода»); без id — новый */
+  function openPeriodPage(id) {
+    draftOwner = 'period';
+    var source = id ? findPeriod(id) : null;
+    state.period = source
+      ? { id: source.id, tariff: source.tariff, days: source.days.slice(), hours: source.hours.slice() }
+      : newPeriodDraft();
+    state.periodErrors = null;
+    syncPeriodFoot();
+    /* сначала показываем экран: подпись поля считается по его реальной ширине */
+    el.period.hidden = false;
+    renderPeriodFields();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        if (state.period) { fitPeriodFieldValues(); }
+      });
+    }
+  }
+
+  function closePeriodPage() {
+    closeOverlapDialog();
+    state.period = null;
+    state.periodErrors = null;
+    if (el.period) { el.period.hidden = true; }
+    if (el.periodFields) { el.periodFields.innerHTML = ''; }
+  }
+
+  function isPeriodOpen() { return !!el.period && !el.period.hidden; }
+
+  /* ── Диалог «Периоды пересекаются» (компонент ДС Dialog) ───
+     Разметка живёт в variant-2-1.html, текст собирается здесь. Диалог
+     не блокирует добавление: он спрашивает, добавить ли период, время
+     которого совпало с уже созданным (`findPeriodClash`), и называет оба
+     тарифа. «Добавить» — Accent Filled, «Отмена» — Neutral Outlined;
+     на мобильном слое ДС кнопки встают в столбик на всю ширину. */
+
+  function overlapText(clash) {
+    return 'Время тарифа ' + S.tariff(state.period.tariff).name +
+      ' пересекается со временем тарифа ' + S.tariff(clash.tariff).name +
+      '. Все равно добавить?';
+  }
+
+  function isOverlapDialogOpen() { return !!el.dialog && !el.dialog.hidden; }
+
+  function openOverlapDialog(clash) {
+    if (!el.dialog || !state.period) { return; }
+    state.periodClash = clash;
+    if (el.dialogText) { el.dialogText.textContent = overlapText(clash); }
+    el.dialog.hidden = false;
+    if (el.dialogScrim) { el.dialogScrim.hidden = false; }
+    if (el.dialogConfirm) { el.dialogConfirm.focus({ preventScroll: true }); }
+  }
+
+  function closeOverlapDialog() {
+    state.periodClash = null;
+    if (el.dialog) { el.dialog.hidden = true; }
+    if (el.dialogScrim) { el.dialogScrim.hidden = true; }
+  }
+
+  /* «Все равно добавить»: черновик остаётся прежним — добавляем его как есть */
+  function confirmOverlapDialog() {
+    var draft = state.period;
+    var clash = state.periodClash;
+    if (!draft || !clash) { closeOverlapDialog(); return; }
+    closeOverlapDialog();
+    addPeriod(draft);
+    finishPeriodSave();
+  }
+
+  /* Обязательные поля периода: тариф, хотя бы один день, хотя бы один час */
+  function periodComplete(draft) {
+    return !!(draft && draft.tariff &&
+      draft.days && draft.days.length && draft.hours && draft.hours.length);
+  }
+
+  /* Первый созданный период, время которого пересекается с черновиком:
+     общий день и общий час начала. Базовая цена в проверке не участвует —
+     она и есть «остальное время» недели, её карточка стоит под периодами. */
+  function findPeriodClash(draft) {
+    var days = draft.days || [];
+    var hours = draft.hours || [];
+    var list = state.periods || [];
+    for (var i = 0; i < list.length; i++) {
+      var other = list[i];
+      if (other.id === draft.id) { continue; }
+      var dayHit = (other.days || []).some(function (day) {
+        return days.indexOf(day) !== -1;
+      });
+      var hourHit = (other.hours || []).some(function (hour) {
+        return hours.indexOf(hour) !== -1;
+      });
+      if (dayHit && hourHit) { return other; }
+    }
+    return null;
+  }
+
+  /* Новый период встаёт первым в списке (свежие сверху) */
+  function addPeriod(draft) {
+    periodSeq += 1;
+    state.periods.unshift({
+      id: periodSeq,
+      tariff: draft.tariff,
+      days: draft.days.slice(),
+      hours: draft.hours.slice()
+    });
+  }
+
+  function finishPeriodSave() {
+    state.periodErrors = null;
+    closePeriodPage();
+    renderBody();
+    showSnack(D.TEXTS.saved, '', null, 3000);
+  }
+
+  /* «Добавить» / «Сохранить». «Добавить» сначала проверяет обязательные поля:
+     пустые получают Error и Support text, добавления не происходит. Затем —
+     пересечение с созданными периодами: оно не блокирует, а открывает диалог
+     подтверждения. Существующий период обновляется на месте. */
+  function savePeriod() {
+    var draft = state.period;
+    if (!draft) { return; }
+    if (!periodComplete(draft)) {
+      state.periodErrors = {
+        tariff: !draft.tariff,
+        day: !(draft.days || []).length,
+        time: !(draft.hours || []).length
+      };
+      renderPeriodFields();
+      return;
+    }
+    if (!draft.id) {
+      var clash = findPeriodClash(draft);
+      if (clash) { openOverlapDialog(clash); return; }
+      addPeriod(draft);
+    } else {
+      var target = findPeriod(draft.id);
+      if (target) {
+        target.tariff = draft.tariff;
+        target.days = draft.days.slice();
+        target.hours = draft.hours.slice();
+      }
+    }
+    finishPeriodSave();
+  }
+
+  function deletePeriod(id) {
+    state.periods = (state.periods || []).filter(function (period) {
+      return period.id !== id;
+    });
+    closePeriodPage();
+    renderBody();
+    showSnack(D.TEXTS.periodRemoved, '', null, 3000);
+  }
+
+  /* ── Черновик, с которым работают шторки ──────────────────
+     «Тариф / День / Интервал» общие для двух экранов: экрана интервала
+     (вариант 1, state.interval) и экрана периода (вариант 2.1, state.period).
+     Экран выбирает черновик при открытии — draftOwner. */
+
+  function draftDays() {
+    if (draftOwner === 'period') { return state.period ? state.period.days : []; }
+    return state.intervalDays || [];
+  }
+
+  function setDraftDays(days) {
+    if (draftOwner === 'period') {
+      if (state.period) { state.period.days = days; }
+      return;
+    }
+    state.intervalDays = days;
+  }
+
+  function draftHours() {
+    if (draftOwner === 'period') { return state.period ? state.period.hours : []; }
+    return state.intervalHours || [];
+  }
+
+  function setDraftHours(hours) {
+    if (draftOwner === 'period') {
+      if (state.period) { state.period.hours = hours; }
+      return;
+    }
+    state.intervalHours = hours;
+  }
+
+  function draftTariff() {
+    if (draftOwner === 'period') { return state.period ? state.period.tariff : null; }
+    return state.interval ? state.interval.tariff : null;
+  }
+
+  function setDraftTariff(id) {
+    if (draftOwner === 'period') {
+      if (state.period) { state.period.tariff = id; }
+      return;
+    }
+    if (state.interval) { state.interval.tariff = id; }
+  }
+
+  /* Перерисовать поля открытого экрана после закрытия шторки */
+  function renderDraftFields() {
+    if (isPeriodOpen()) { renderPeriodFields(); return; }
+    renderIntervalFields();
+  }
+
+
   /* Тап по строке — только чекбокс в черновике; шторка остаётся открытой,
      результат применяет кнопка «Применить» (паттерн множественного выбора) */
   function refreshSheet() {
@@ -828,48 +1263,50 @@ window.PB7381_UI = (function () {
   }
 
   function toggleIntervalDay(day) {
-    var days = (state.intervalDays || []).slice();
+    var days = (draftDays() || []).slice();
     var index = days.indexOf(day);
     if (index === -1) { days.push(day); } else { days.splice(index, 1); }
     days.sort(function (a, b) { return a - b; });
-    state.intervalDays = days;
+    setDraftDays(days);
     refreshSheet();
   }
 
   /* родительская строка «Все дни»: выбраны все — снимаем, иначе берём все */
   function toggleAllIntervalDays() {
     var total = D.DAYS_LONG.length;
-    state.intervalDays = (state.intervalDays || []).length === total ? [] : range(total);
+    setDraftDays((draftDays() || []).length === total ? [] : range(total));
     refreshSheet();
   }
 
   function toggleIntervalHour(hour) {
-    var hours = (state.intervalHours || []).slice();
+    var hours = (draftHours() || []).slice();
     var index = hours.indexOf(hour);
     if (index === -1) { hours.push(hour); } else { hours.splice(index, 1); }
     hours.sort(function (a, b) { return a - b; });
-    state.intervalHours = hours;
+    setDraftHours(hours);
     refreshSheet();
   }
 
   /* родительская строка «Весь день»: выбраны все 24 — снимаем, иначе берём все */
   function toggleAllIntervalHours() {
-    state.intervalHours = (state.intervalHours || []).length === HOURS ? [] : range(HOURS);
+    setDraftHours((draftHours() || []).length === HOURS ? [] : range(HOURS));
     refreshSheet();
   }
 
   function applyIntervalDays() {
-    if (!state.intervalDays || !state.intervalDays.length) { return; }
-    if (state.interval) { state.interval.day = state.intervalDays[0]; }
+    var days = draftDays();
+    if (!days || !days.length) { return; }
+    if (draftOwner === 'interval' && state.interval) { state.interval.day = days[0]; }
     closeSheet();
-    renderIntervalFields();
+    renderDraftFields();
   }
 
   function applyIntervalHours() {
-    if (!state.intervalHours || !state.intervalHours.length) { return; }
-    if (state.interval) { state.interval.hour = state.intervalHours[0]; }
+    var hours = draftHours();
+    if (!hours || !hours.length) { return; }
+    if (draftOwner === 'interval' && state.interval) { state.interval.hour = hours[0]; }
     closeSheet();
-    renderIntervalFields();
+    renderDraftFields();
   }
 
   /* «Сохранить» на экране «Изменить тариф»: тариф встаёт во все выбранные дни
@@ -894,12 +1331,21 @@ window.PB7381_UI = (function () {
   /* ── Шторки экрана интервала ───────────────────────────────
      «Тариф» — единственный выбор (галка справа, тап применяет и закрывает);
      «День» и «Интервал» — множественный (чекбоксы слева + «Применить»),
-     с родительской строкой «Все дни» / «Весь день» (Type=Indeterminate). */
+     с родительской строкой «Все дни» / «Весь день» (Type=Indeterminate).
+
+     В списке тарифов экрана периода базовой цены нет (заказчик 27.11.2026):
+     базовая — не тариф, а остаток времени недели, её карточка стоит под
+     периодами и выбирать её в периоде нечего. В шторке экрана интервала
+     (варианты 1 и 2) базовая остаётся: там ею сбрасывают ячейку
+     к базовой цене. */
   function sheetIntervalTariffHtml() {
-    var current = state.interval ? state.interval.tariff : null;
+    var current = draftTariff();
+    var tariffs = D.TARIFFS.filter(function (tariff) {
+      return !(draftOwner === 'period' && tariff.system);
+    });
     return sheetHeadHtml('Тариф') +
       '<div class="pb-sheet__menu">' +
-        D.TARIFFS.map(function (tariff) {
+        tariffs.map(function (tariff) {
           return menuItemHtml({
             attr: 'data-int-tariff',
             value: tariff.id,
@@ -915,7 +1361,7 @@ window.PB7381_UI = (function () {
      Type=Indeterminate) с линией-разделителем, 7 дней и кнопка «Применить».
      Макет `19121:60840`: меню 288 = 8 однострочных пунктов. */
   function sheetIntervalDayHtml() {
-    var days = state.intervalDays || [];
+    var days = draftDays() || [];
     var total = D.DAYS_LONG.length;
     return sheetHeadHtml('День') +
       '<div class="pb-sheet__menu">' +
@@ -945,7 +1391,7 @@ window.PB7381_UI = (function () {
   /* «Интервал» — тот же множественный выбор, что у дня: «Весь день»
      (Indeterminate) + 24 часа. Список длиннее экрана — меню скроллится. */
   function sheetIntervalTimeHtml() {
-    var hours = state.intervalHours || [];
+    var hours = draftHours() || [];
     var options = '';
     for (var h = 0; h < HOURS; h++) {
       options += menuItemHtml({
@@ -1113,12 +1559,22 @@ window.PB7381_UI = (function () {
       '[data-restaurant],' +
       '[data-int-tariff],[data-int-day],[data-int-day-all],[data-int-time],[data-int-hour-all],' +
       '[data-interval-field],[data-interval],' +
+      '[data-period],[data-period-add],' +
       '[data-action],[data-day],[data-daycol],[data-hourrow],[data-key],[data-settings-row]'
     ) : null;
     /* `[data-mode]` раньше совпадал с <html data-mode="mobile">: любой тап
        внутри шторки закрывал её. Атрибут переименован, плюс защита от <html>. */
     if (!node || node === document.documentElement) { return; }
 
+    /* ── вариант 2.1: карточка периода и кнопка «Добавить период» ── */
+    if (node.hasAttribute('data-period')) {
+      openPeriodPage(Number(node.getAttribute('data-period')));
+      return;
+    }
+    if (node.hasAttribute('data-period-add')) {
+      openPeriodPage(null);
+      return;
+    }
     if (node.hasAttribute('data-interval')) {
       var interval = S.parseKey(node.getAttribute('data-interval'));
       openIntervalPage(interval.day, interval.hour);
@@ -1129,9 +1585,9 @@ window.PB7381_UI = (function () {
       return;
     }
     if (node.hasAttribute('data-int-tariff')) {
-      if (state.interval) { state.interval.tariff = node.getAttribute('data-int-tariff'); }
+      setDraftTariff(node.getAttribute('data-int-tariff'));
       closeSheet();
-      renderIntervalFields();
+      renderDraftFields();
       return;
     }
     if (node.hasAttribute('data-int-day-all')) {
@@ -1262,6 +1718,7 @@ window.PB7381_UI = (function () {
         SEL.clear();
         if (state.sheet) { closeSheet(); }
         if (isIntervalOpen()) { closeIntervalPage(); }
+        if (isPeriodOpen()) { closePeriodPage(); }
         if (isSettingsOpen()) { closeSettings(); }
       }
       syncEnabledUi();
@@ -1284,6 +1741,32 @@ window.PB7381_UI = (function () {
     if (byId('interval-save')) {
       byId('interval-save').addEventListener('click', saveInterval);
     }
+    /* экран «Новый период» / «Изменение периода» (вариант 2.1) */
+    if (byId('period-close')) {
+      byId('period-close').addEventListener('click', closePeriodPage);
+    }
+    if (byId('period-secondary')) {
+      byId('period-secondary').addEventListener('click', function () {
+        if (state.period && state.period.id) {
+          deletePeriod(state.period.id);
+          return;
+        }
+        closePeriodPage();
+      });
+    }
+    if (byId('period-primary')) {
+      byId('period-primary').addEventListener('click', savePeriod);
+    }
+    /* диалог «Периоды пересекаются»: подтверждение или отказ */
+    if (byId('period-dialog-cancel')) {
+      byId('period-dialog-cancel').addEventListener('click', closeOverlapDialog);
+    }
+    if (byId('period-dialog-confirm')) {
+      byId('period-dialog-confirm').addEventListener('click', confirmOverlapDialog);
+    }
+    if (byId('period-dialog-scrim')) {
+      byId('period-dialog-scrim').addEventListener('click', closeOverlapDialog);
+    }
     el.saveBtn.addEventListener('click', save);
     byId('btn-close').addEventListener('click', function () {
       window.location.href = 'index.html';
@@ -1295,7 +1778,9 @@ window.PB7381_UI = (function () {
 
     document.addEventListener('keydown', function (event) {
       if (event.key !== 'Escape') { return; }
+      if (isOverlapDialogOpen()) { closeOverlapDialog(); return; }
       if (state.sheet) { closeSheet(); return; }
+      if (isPeriodOpen()) { closePeriodPage(); return; }
       if (isIntervalOpen()) { closeIntervalPage(); return; }
       if (isSettingsOpen()) { closeSettings(); }
     });
@@ -1305,6 +1790,8 @@ window.PB7381_UI = (function () {
 
   function init(options) {
     variant = options && options.variant === 2 ? 2 : 1;
+    /* вариант 2.1 (options.periods): периоды карточками вместо сетки */
+    periodsMode = !!(options && options.periods);
     el = {
       body: byId('pb-body'),
       selbar: byId('selbar'),
@@ -1314,6 +1801,16 @@ window.PB7381_UI = (function () {
       settings: byId('settings'),
       interval: byId('interval-page'),
       intervalFields: byId('interval-fields'),
+      period: byId('period-page'),
+      periodFields: byId('period-fields'),
+      periodTitle: byId('period-title'),
+      periodSecondary: byId('period-secondary'),
+      periodSecondaryLabel: byId('period-secondary-label'),
+      periodPrimaryLabel: byId('period-primary-label'),
+      dialog: byId('period-dialog'),
+      dialogText: byId('period-dialog-text'),
+      dialogScrim: byId('period-dialog-scrim'),
+      dialogConfirm: byId('period-dialog-confirm'),
       snackbar: byId('snackbar'),
       saveBtn: byId('btn-save'),
       saveLabel: byId('btn-save-label'),
